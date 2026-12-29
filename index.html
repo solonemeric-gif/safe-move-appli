@@ -1,0 +1,20 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#2C243C"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="SAFE MOVE"><link rel="apple-touch-icon" href="icone-180.png"><link rel="icon" href="icone-180.png"><link rel="apple-touch-startup-image" href="fond.png" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3)"><link rel="manifest" href="app.webmanifest"><title>SAFE MOVE</title>
+<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:32px 24px;background:linear-gradient(#190f1c,#4d3c5a) fixed;color:#fdf8f5;font:17px/1.5 system-ui,sans-serif;text-align:center}main{max-width:360px;width:100%}img{width:104px;border-radius:24px}h1{font-size:26px;margin:20px 0 8px}ol{text-align:left;padding-left:24px}input{width:100%;padding:14px;border-radius:14px;border:1px solid #7c6a73;font:600 18px ui-monospace,monospace;text-align:center;text-transform:uppercase;background:#fff;color:#190f1c}button{width:100%;min-height:52px;margin-top:12px;border:0;border-radius:999px;background:#fbe4d8;color:#190f1c;font:700 17px system-ui}[hidden]{display:none}</style></head>
+<body><main><img src="icone-180.png" alt="" id="logo"><h1 id="titre">SAFE MOVE</h1><p id="texte" role="status">Ouverture…</p>
+<div id="installer" hidden><ol><li>Touchez « Partager ».</li><li>Choisissez « Sur l’écran d’accueil ».</li><li>Ouvrez SAFE MOVE avec sa nouvelle icône.</li></ol><button id="ici">Ouvrir ici</button></div>
+<form id="f" hidden><label for="code">Code d’accès</label><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false"><button>Ouvrir</button></form></main>
+<script>
+const $=i=>document.getElementById(i),B=new URL('./',location.href).pathname;
+const dit=t=>{$('texte').textContent=t};
+const demander=t=>{dit(t);$('f').hidden=false;$('installer').hidden=true};
+async function sw(){if(!('serviceWorker'in navigator)||!window.isSecureContext)throw Error('navigateur');await navigator.serviceWorker.register('sw.js',{scope:B,updateViaCache:'none'});const r=await navigator.serviceWorker.ready;return r.active}
+async function parler(m){const w=await sw();return new Promise((ok,non)=>{const c=new MessageChannel;c.port1.onmessage=e=>ok(e.data);setTimeout(()=>non(Error('lent')),60000);w.postMessage(m,[c.port2])})}
+async function entrer(code){dit('Ouverture…');const r=await parler({code:code.toUpperCase().replace(/[^A-Z2-9]/g,'')});if(r!=='ok')throw Error(r)}
+const partir=()=>location.replace(B+'tableau-de-bord');
+$('f').onsubmit=async e=>{e.preventDefault();try{await entrer($('code').value);partir()}catch(x){demander(x.message==='code'?'Ce code ne convient pas. Vérifiez-le.':'Impossible d’ouvrir pour le moment. Vérifiez la connexion.')}};
+$('ici').onclick=partir;
+(async()=>{const code=new URLSearchParams(location.hash.slice(1)).get('cle'),icone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+try{if(code){await entrer(code);if(icone)return partir();dit('Tout est prêt. Pour l’installer :');$('installer').hidden=false;return}
+if(await parler({test:1})==='ok')return partir();demander('Entrez votre code pour ouvrir l’application.')}
+catch(x){demander(x.message==='code'?'Ce code ne convient pas. Vérifiez-le.':x.message==='navigateur'?'Ouvrez ce lien dans Safari.':'Impossible d’ouvrir pour le moment. Vérifiez la connexion.')}})();
+</script></body></html>
