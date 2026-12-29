@@ -9,16 +9,18 @@ async function lireIndex(k,neuf){const c=await caches.open(BLOCS),u=B+'d/index.b
 if(!b){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw Error('absent');b=await r.clone().arrayBuffer();const x=JSON.parse(new TextDecoder().decode(await ouvrir(b,k)));await c.put(u,r);return x}
 return JSON.parse(new TextDecoder().decode(await ouvrir(b,k)))}
 async function pret(){cle??=await idb('readonly',s=>s.get('k'));if(!cle)return false;index??=await lireIndex(cle,false);return true}
-async function rafraichir(){try{const n=await lireIndex(cle,true);const change=JSON.stringify(n)!==JSON.stringify(index);index=n;if(change)await nettoyer()}catch{}}
+// Mise à jour : tout est téléchargé avant de remplacer l'ancienne version, qui reste utilisable sans réseau.
+let enCours=null;const rafraichir=()=>enCours??=(async()=>{try{const u=B+'d/index.bin',r=await fetch(u,{cache:'no-store'});if(!r.ok)return;const b=await r.clone().arrayBuffer(),n=JSON.parse(new TextDecoder().decode(await ouvrir(b,cle)));
+if(JSON.stringify(n)!==JSON.stringify(index)){await emporter(n);index=n;await(await caches.open(BLOCS)).put(u,r);await nettoyer()}else await emporter(n)}catch{}finally{enCours=null}})();
 async function nettoyer(){const c=await caches.open(BLOCS),g=new Set(Object.values(index).flatMap(f=>f.b).map(n=>B+'d/'+n));g.add(B+'d/index.bin');for(const q of await c.keys())if(!g.has(new URL(q.url).pathname))await c.delete(q)}
 // Tout sauf la reconnaissance photo, chargée à la première photo.
-async function emporter(){for(const [p,f] of Object.entries(index))if(!p.startsWith('/essai-photo/'))for(const n of f.b)try{await bloc(n)}catch{return}}
+async function emporter(x){for(const [p,f] of Object.entries(x))if(!p.startsWith('/essai-photo/'))for(const n of f.b)await bloc(n)}
 async function servir(p){const f=index[p];if(!f)return null;const l=[...f.b];const flux=new ReadableStream({async pull(c){const n=l.shift();if(!n)return c.close();c.enqueue(new Uint8Array(await ouvrir(await bloc(n),cle)))}});return new Response(flux,{headers:{'content-type':f.t,'content-length':String(f.n),'cache-control':'no-store'}})}
 self.addEventListener('install',e=>e.waitUntil(caches.open('sm-coquille').then(c=>c.addAll([B,B+'app.webmanifest',B+'icone-180.png'])).then(()=>self.skipWaiting())));
-self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+self.addEventListener('activate',e=>e.waitUntil(self.clients.claim().then(()=>pret()).then(x=>x&&emporter(index)).catch(()=>{})));
 self.addEventListener('message',e=>{const r=x=>e.ports[0].postMessage(x);e.waitUntil((async()=>{if(e.data.test)return r(await pret()?'ok':'non');
 let k;try{k=await deriver(e.data.code);index=await lireIndex(k,true)}catch(x){if(x.name==='OperationError')return r('code');if(await pret().catch(()=>false))return r('ok');return r('reseau')}
-cle=k;await idb('readwrite',s=>s.put(k,'k'));r('ok');await emporter()})().catch(()=>r('reseau')))});
+cle=k;await idb('readwrite',s=>s.put(k,'k'));r('ok');await emporter(index).catch(()=>{})})().catch(()=>r('reseau')))});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(u.origin!==self.location.origin||e.request.method!=='GET'||u.pathname.startsWith(B+'d/'))return;
 e.respondWith((async()=>{const reste=u.pathname.startsWith(B)?'/'+u.pathname.slice(B.length):u.pathname;
 if(e.request.mode==='navigate'){if(reste!=='/'&&await pret().catch(()=>false)){e.waitUntil(rafraichir());return servir('/index.html')}
