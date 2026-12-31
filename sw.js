@@ -15,7 +15,7 @@ let enCours=null;const rafraichir=()=>enCours??=(async()=>{try{const u=B+'d/inde
 await emporter(n);if(JSON.stringify(n)!==JSON.stringify(index))await(await caches.open(BLOCS)).put(SUIVANT,r)}catch{}finally{enCours=null}})();
 // La nouvelle version attend la prochaine ouverture : la page ouverte garde tous ses fichiers.
 const SUIVANT=B+'d/suivant.bin';
-async function promouvoir(){const c=await caches.open(BLOCS),a=await c.match(SUIVANT);if(!a)return;const b=await a.arrayBuffer();index=JSON.parse(new TextDecoder().decode(await ouvrir(b,cle)));await c.put(B+'d/index.bin',new Response(b));await c.delete(SUIVANT)}
+async function promouvoir(){const c=await caches.open(BLOCS),a=await c.match(SUIVANT);if(!a)return false;const b=await a.arrayBuffer();index=JSON.parse(new TextDecoder().decode(await ouvrir(b,cle)));await c.put(B+'d/index.bin',new Response(b));await c.delete(SUIVANT);return true}
 async function nettoyer(){const c=await caches.open(BLOCS),g=new Set(Object.values(index).flatMap(f=>f.b).map(n=>B+'d/'+n));g.add(B+'d/index.bin');for(const q of await c.keys())if(!g.has(new URL(q.url).pathname))await c.delete(q)}
 // Tout sauf la reconnaissance photo, chargée à la première photo.
 async function emporter(x){const l=Object.entries(x).filter(([p])=>!p.startsWith('/essai-photo/')).flatMap(([,f])=>f.b);await Promise.all([1,2,3,4].map(async()=>{while(l.length)await bloc(l.shift())}))}
@@ -29,7 +29,9 @@ let k;try{k=await deriver(e.data.code);index=await lireIndex(k,true)}catch(x){if
 cle=k;await idb('readwrite',s=>s.put(k,'k'));r('ok');await emporter(index).then(nettoyer).catch(()=>{})})().catch(()=>r('reseau')))});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(u.origin!==self.location.origin||e.request.method!=='GET'||u.pathname.startsWith(B+'d/'))return;
 e.respondWith((async()=>{const reste=u.pathname.startsWith(B)?'/'+u.pathname.slice(B.length):u.pathname;
-if(e.request.mode==='navigate'){if(reste!=='/'&&await pret().catch(()=>false)){await promouvoir().catch(()=>{});e.waitUntil(nettoyer().catch(()=>{}).then(rafraichir));return servir('/index.html')}
+if(e.request.mode==='navigate'){if(reste!=='/'&&await pret().catch(()=>false)){const neuve=await promouvoir().catch(()=>false);
+// Le ménage ne se fait qu'au changement de version : sinon il effacerait un téléchargement interrompu.
+e.waitUntil((neuve?nettoyer().catch(()=>{}):Promise.resolve()).then(rafraichir));return servir('/index.html')}
 if(reste!=='/')return Response.redirect(B,302);return fetch(e.request).then(r=>{if(r.ok){const k=r.clone();caches.open('sm-coquille').then(c=>c.put(B,k))}return r}).catch(()=>caches.match(B))}
 if(await pret().catch(()=>false)){const r=await servir(reste)??await servir(u.pathname);if(r)return r;
 // Page d'une version remplacée : son fichier n'existe plus, elle se recharge (une fois par minute au plus).
